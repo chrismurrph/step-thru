@@ -17,7 +17,7 @@
    window.__abortOn = null;
    window.__press = true;
    setInterval(function () {
-     var s = document.getElementById('step-thru-caption');
+     var s = window.__stepThruRoot && window.__stepThruRoot.getElementById('step-thru-caption');
      var st = window.__stepThruState;
      if (!s || !st || s.style.color !== 'rgb(249, 250, 251)') { return; }
      if (st.armedAt !== window.__lastArmed) {
@@ -163,8 +163,8 @@
 
 (deftest marked-labels-keep-their-colours
   (let [p (fresh-page)
-        spans #(mapv vec (.evaluate p "() => Array.from(document.querySelectorAll('#step-thru-caption .step-thru-mark')).map(e => [e.textContent, e.style.color])"))
-        caption-text #(.evaluate p "() => document.getElementById('step-thru-caption').textContent")]
+        spans #(mapv vec (.evaluate p "() => Array.from(window.__stepThruRoot.querySelectorAll('#step-thru-caption .step-thru-mark')).map(e => [e.textContent, e.style.color])"))
+        caption-text #(.evaluate p "() => window.__stepThruRoot.getElementById('step-thru-caption').textContent")]
     (st/demo! {:page p
                :marks [{:open "[" :close "]" :color "rgb(253, 224, 71)"}
                        {:open "“" :close "”" :color "rgb(96, 165, 250)"}]}
@@ -178,7 +178,7 @@
 
 (deftest a-marked-label-points-at-its-control
   (let [p (fresh-page)
-        spans #(mapv str (.evaluate p "() => Array.from(document.querySelectorAll('#step-thru-caption .step-thru-mark')).map(e => e.textContent)"))]
+        spans #(mapv str (.evaluate p "() => Array.from(window.__stepThruRoot.querySelectorAll('#step-thru-caption .step-thru-mark')).map(e => e.textContent)"))]
     (.evaluate p "document.body.insertAdjacentHTML('beforeend', '<button style=\"position:fixed;top:5px;left:5px\">Top Btn</button><button style=\"position:fixed;bottom:5px;left:5px\">Low Btn</button>')")
     (st/demo! {:page p :marks [{:open "“" :close "”" :color "rgb(96, 165, 250)"}]}
               (fn []
@@ -223,3 +223,50 @@
                     (is (< step-ms 600))
                     (is (<= 600 event-ms 900))
                     (is (<= 1200 long-ms 1500))))))))
+
+(deftest a-locator-never-matches-the-caption
+  (let [p (fresh-page)]
+    (.evaluate p "document.body.insertAdjacentHTML('beforeend', '<a href=\"/materials\">Materials</a>')")
+    (st/demo! {:page p}
+              (fn []
+                (st/step! "Materials: the board list")
+                (testing "the caption is on screen, yet a text locator finds only the page's own link"
+                  (is (= "Materials: the board list"
+                         (.evaluate p "() => window.__stepThruRoot.getElementById('step-thru-caption').textContent")))
+                  (is (= 1 (.count (.locator p "text=Materials"))))
+                  (is (= 0 (.count (.locator p "text=the board list")))))))))
+
+(deftest arrows-look-back-through-the-captions
+  (let [p (fresh-page)]
+    (st/demo! {:page p}
+              (fn []
+                (st/step! "one")
+                (st/step! "two")
+                (.evaluate p "() => {
+                  window.__press = false; window.__nav = [];
+                  var cap = function () { return window.__stepThruRoot.getElementById('step-thru-caption').textContent; };
+                  var seq = ['ArrowLeft','ArrowLeft','ArrowLeft','ArrowLeft','Space','ArrowRight','ArrowRight','ArrowRight','ArrowRight','Space'];
+                  var t = setInterval(function () {
+                    var st = window.__stepThruState;
+                    if (!st || !st.history || st.history.length < 4 || Date.now() - st.armedAt < 450) { return; }
+                    var k = seq.shift();
+                    if (!k) { clearInterval(t); return; }
+                    window.dispatchEvent(new KeyboardEvent('keydown', {code: k, bubbles: true}));
+                    window.__nav.push([k, cap(), st.advance]);
+                  }, 50);
+                }")
+                (st/step! "three")
+                (let [nav (mapv vec (.evaluate p "() => window.__nav"))]
+                  (testing "left goes back one caption at a time, with its place, and stops at the first"
+                    (is (= [["ArrowLeft" "two3 of 4" false]
+                            ["ArrowLeft" "one2 of 4" false]
+                            ["ArrowLeft" "Demo armed - press SPACE to begin1 of 4" false]
+                            ["ArrowLeft" "Demo armed - press SPACE to begin1 of 4" false]]
+                           (subvec nav 0 4))))
+                  (testing "space does nothing while looking back"
+                    (is (= ["Space" "Demo armed - press SPACE to begin1 of 4" false] (nth nav 4))))
+                  (testing "right comes forward and stops at the current caption, which has no place marker"
+                    (is (= [["ArrowRight" "one2 of 4"] ["ArrowRight" "two3 of 4"] ["ArrowRight" "three"] ["ArrowRight" "three"]]
+                           (mapv #(subvec % 0 2) (subvec nav 5 9)))))
+                  (testing "space at the current caption goes on"
+                    (is (= ["Space" "three" true] (nth nav 9)))))))))

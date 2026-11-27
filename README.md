@@ -63,9 +63,16 @@ step, or as long as its own `:ms`.
 - **Space** goes on. The caption stays white while it waits for you, and turns light green
   while the step's work runs.
 - **Escape** stops the demo. `demo!` throws an ex-info with `:reason :demo-aborted`.
+- **Left** and **Right** look back through the captions shown so far. Left stops at the
+  first caption, Right at the current one. A caption you look back at shows its place,
+  such as "3 of 7". Space goes on only from the current caption, so looking back never
+  runs a step.
 - At the end a caption shows the result, "Demo aborted" or the error. One more Space
   clears it, or it clears itself after 60 seconds.
 - The overlay and the key listener are always removed at the end.
+- The caption never gets in the test's way: Playwright locators cannot see it, because it is
+  drawn inside a closed shadow root. A caption may repeat the words of the control the step
+  clicks, and `text=...` still finds only the control.
 
 ## Options
 

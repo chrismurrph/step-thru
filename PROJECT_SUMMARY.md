@@ -37,7 +37,17 @@ forms). The plan and its reasons are in `~/programs/PW_DEMO_LIBRARY.md`.
   (`tap!` holds 0.7 seconds), and `event!` captions for things outside the software (brown,
   italic, no arrows, 1.5 times as long). The README describes each one.
 - **Page-side names** are `#step-thru-overlay`, `#step-thru-caption`,
-  `window.__stepThruState` and `window.__stepThruListener`.
+  `window.__stepThruState`, `window.__stepThruListener`, `window.__stepThruRoot` and
+  `window.__stepThruRender`.
+- **Looking back.** The running demo keeps every caption shown so far (`:history` in the
+  `active` atom) and passes the list to the page at each step, so a page navigation cannot
+  lose it. The page holds `history` and `view` in `window.__stepThruState`; Left and Right
+  move `view` and redraw with `window.__stepThruRender`. Space sets `advance` only when
+  `view` is the last caption.
+- **The caption is invisible to locators.** It lives in a closed shadow root on
+  `#step-thru-overlay` (`window.__stepThruRoot` is the only handle), so a test's text
+  locator never matches a caption that repeats the words it is looking for. Reach the
+  caption through `window.__stepThruRoot.getElementById('step-thru-caption')`.
 
 ## Tests
 
