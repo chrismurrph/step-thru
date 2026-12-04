@@ -156,7 +156,11 @@
        "} "))
 
 (def ^:private poll-js
-  (str "() => { var s = window.__stepThruState;"
+  ;; An iframe with focus (an embedded editor, say) takes the keys into its own document,
+  ;; where the listener is not. So while a caption waits, focus is taken back to the page.
+  (str "() => { var f = document.activeElement;"
+       " if (f && f.tagName === 'IFRAME') { f.blur(); window.focus(); }"
+       " var s = window.__stepThruState;"
        " return s ? (s.abort ? 'abort' : (s.advance ? 'advance' : 'wait')) : null; }"))
 
 (defn remove-overlay!

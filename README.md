@@ -113,8 +113,10 @@ at one pixel per CSS pixel.
 
 ## Things to know
 
-- **Keys go to whatever has focus.** The listener is in the page. If Space does nothing,
-  click once on the page.
+- **Keys go to whatever has focus.** The listener is in the page. While a caption waits,
+  focus is taken back from any iframe in the page (an embedded editor, say), so an iframe
+  never swallows Space or Escape. The browser window itself must still have focus: if Space
+  does nothing, click once on an empty part of the page.
 - **Don't press Ctrl-C to stop a demo run from a REPL.** Interrupting a Playwright call
   can break the nREPL session. Press Escape instead.
 - **Wrap the helpers or caption them, not both.** Otherwise every helper call pauses twice.

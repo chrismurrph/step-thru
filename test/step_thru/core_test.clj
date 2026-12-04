@@ -92,6 +92,21 @@
     (is (= ["Demo armed - press SPACE to begin" "one" "two" "Demo aborted"] (seen p)))
     (is (nil? (st/step! "after the demo, step! is a no-op again")))))
 
+(deftest a-caption-takes-focus-back-from-an-iframe
+  (testing "an iframe with focus would take SPACE and ESCAPE; a waiting caption moves focus back to the page"
+    (let [p (fresh-page)
+          focused (atom nil)]
+      (.evaluate p "() => { var f = document.createElement('iframe'); f.srcdoc = '<p>editor</p>'; document.body.appendChild(f); }")
+      (st/demo! {:page p}
+                (fn []
+                  (st/step! "one")
+                  (.evaluate p "() => document.querySelector('iframe').contentWindow.focus()")
+                  (reset! focused (.evaluate p "() => document.activeElement.tagName"))
+                  (st/step! "two")
+                  :ok))
+      (is (= "IFRAME" @focused))
+      (is (= "BODY" (.evaluate p "() => document.activeElement.tagName"))))))
+
 (deftest a-failing-test-shows-its-error-and-rethrows
   (let [p (fresh-page)]
     (is (thrown-with-msg? Exception #"boom"
